@@ -135,6 +135,8 @@ jobs:
       - run: ls -la artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*.vcvplugin
+          files: |
+            artifacts/*.vcvplugin
+            examples/strata-demo.vcv
           generate_release_notes: true
           fail_on_unmatched_files: true

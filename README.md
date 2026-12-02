@@ -66,6 +66,25 @@ The specification leaves some points open. This is how the module handles them.
 - **Random** never repeats the current step and never lands on a skipped step.
 - **All steps skipped.** The channel holds its last voltage and sends no gates.
 
+## Example patch
+
+[`examples/strata-demo.vcv`](examples/strata-demo.vcv) uses Strata with Rack's
+free Fundamental modules:
+
+- An LFO at 4 Hz clocks channel 1. Channels 2 and 3 take the same clock
+  through the normalling.
+- Channel 1 (red) runs at half speed through all eight steps: a bass line on
+  VCO 1 and VCF 1.
+- Channel 2 (green) ping-pongs over steps 3–7: a lead line on VCO 2.
+- Channel 3 (blue) picks random steps at quarter speed and moves VCF 1's cutoff.
+- Both pitch lines are quantised to C minor pentatonic. Step 4 is muted and
+  step 7 skipped.
+- The two voices go through VC Mixer, whose CV inputs the envelopes drive,
+  then a delay synced to the clock.
+
+Open it with File > Open, then choose an output device on the Audio module.
+`tools/make_example.py` generates it.
+
 ## Building
 
 You need the [VCV Rack SDK](https://vcvrack.com/manual/PluginDevelopmentTutorial) 2.x.
