@@ -41,7 +41,11 @@ jobs:
       - name: Build
         run: make -j"$(nproc)" dist RACK_DIR="$RUNNER_TEMP/Rack-SDK"
       - name: Test
-        run: make -C test run RACK_DIR="$RUNNER_TEMP/Rack-SDK"
+        run: |
+          # The test links libRack, which needs these at link and load time.
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgl1 libx11-6 libasound2 libjack-jackd2-0 libpulse0
+          make -C test run RACK_DIR="$RUNNER_TEMP/Rack-SDK"
       - uses: actions/upload-artifact@v4
         with:
           name: lin-x64
@@ -55,14 +59,16 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
+      # MINGW64 (msvcrt) matches the C runtime of Rack's own Windows build,
+      # which is why this does not move to UCRT64.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
+          suppress-deprecation-warnings: msystem-mingw64
           update: true
           install: >-
-            make tar unzip zstd curl
+            make tar unzip zstd curl jq
             mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-jq
       - uses: actions/checkout@v5
       - name: Get Rack SDK
         run: |
