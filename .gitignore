@@ -1,0 +1,9 @@
+tools/fonts/
+build/
+dist/
+plugin.so
+plugin.dylib
+plugin.dll
+__pycache__/
+*.vcvplugin
+test/strata_test
