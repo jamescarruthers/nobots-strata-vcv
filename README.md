@@ -78,6 +78,26 @@ make RACK_DIR=/path/to/Rack-SDK
 make RACK_DIR=/path/to/Rack-SDK install
 ```
 
+### Releases
+
+`.github/workflows/build.yml` builds the plugin for Linux, Windows and both Mac
+architectures on every pull request and every push to `main`. The built
+`.vcvplugin` files are attached to each workflow run.
+
+To publish a release, set `version` in `plugin.json`, merge to `main`, then push
+a matching tag:
+
+```bash
+git tag v2.0.0
+```
+
+```bash
+git push origin v2.0.0
+```
+
+The workflow builds all four platforms, checks that the tag matches
+`plugin.json`, and creates a GitHub release with the four files attached.
+
 ### Tests
 
 `test/strata_test.cpp` drives the module without a GUI and checks step order,
