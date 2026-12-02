@@ -94,6 +94,19 @@ int main() {
 		expectSteps("ping-pong", r.steps(0, 9), {5, 4, 3, 4, 5, 6, 5, 4, 3});
 	}
 	{
+		// Ping-pong over steps 3-7 with skipped end steps: the step before a
+		// skipped end must not play twice at the turn.
+		Rig r;
+		r.connectIn(Strata::CLK_INPUT + 0, 0.f);
+		r.set(Strata::START_PARAM + 0, 2);   // start 3
+		r.set(Strata::LENGTH_PARAM + 0, 4);  // steps 3-7
+		r.set(Strata::DIR_PARAM + 0, DIR_PINGPONG);
+		r.set(Strata::STEP_MODE_PARAM + 6, STEP_SKIP);  // skip 7
+		expectSteps("ping-pong, skipped end", r.steps(0, 10), {3, 4, 5, 6, 5, 4, 3, 4, 5, 6});
+		r.set(Strata::STEP_MODE_PARAM + 2, STEP_SKIP);  // also skip 3
+		expectSteps("ping-pong, both ends skipped", r.steps(0, 6), {5, 4, 5, 6, 5, 4});
+	}
+	{
 		Rig r;
 		r.connectIn(Strata::CLK_INPUT + 0, 0.f);
 		r.connectIn(Strata::DIR_INPUT + 0, 0.f);  // low = reverse, overrides switch

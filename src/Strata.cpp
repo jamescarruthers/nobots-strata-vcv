@@ -292,21 +292,55 @@ struct Strata : Module {
 			return;
 		}
 
-		// Ping-pong: bounce at the ends without repeating the end steps.
-		if (len == 1) {
-			h.pos = 0;
+		// Ping-pong: bounce between the first and last playable positions without
+		// repeating the end steps. Bouncing over the playable list, not the raw
+		// range, stops a skipped end step from repeating its neighbour.
+		int play[16];
+		int n = 0;
+		for (int i = 0; i < len; i++) {
+			if (!skipped(start, i))
+				play[n++] = i;
+		}
+		if (n == 1) {
+			h.pos = play[0];
 			return;
 		}
-		for (int i = 0; i < 2 * len; i++) {
-			int next = h.pos + h.pingDir;
-			if (next < 0 || next >= len) {
-				h.pingDir = -h.pingDir;
-				next = h.pos + h.pingDir;
-			}
-			h.pos = next;
-			if (!skipped(start, h.pos))
-				break;
+		int idx = -1;
+		for (int k = 0; k < n; k++) {
+			if (play[k] == h.pos)
+				idx = k;
 		}
+		if (idx < 0) {
+			// The current step became skipped: go to the nearest playable step
+			// in the direction of travel, turning round at the end.
+			if (h.pingDir > 0) {
+				for (int k = 0; k < n; k++) {
+					if (play[k] > h.pos) {
+						h.pos = play[k];
+						return;
+					}
+				}
+				h.pingDir = -1;
+				h.pos = play[n - 1];
+			}
+			else {
+				for (int k = n - 1; k >= 0; k--) {
+					if (play[k] < h.pos) {
+						h.pos = play[k];
+						return;
+					}
+				}
+				h.pingDir = 1;
+				h.pos = play[0];
+			}
+			return;
+		}
+		int next = idx + h.pingDir;
+		if (next < 0 || next >= n) {
+			h.pingDir = -h.pingDir;
+			next = idx + h.pingDir;
+		}
+		h.pos = play[next];
 	}
 
 	void process(const ProcessArgs& args) override {
