@@ -1,0 +1,23 @@
+{
+  "slug": "Nobots",
+  "name": "Nobots",
+  "version": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "Nobots",
+  "author": "Nobots",
+  "authorEmail": "",
+  "authorUrl": "",
+  "pluginUrl": "https://github.com/jamescarruthers/nobots-strata-vcv",
+  "manualUrl": "https://github.com/jamescarruthers/nobots-strata-vcv#readme",
+  "sourceUrl": "https://github.com/jamescarruthers/nobots-strata-vcv",
+  "donateUrl": "",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "Strata",
+      "name": "Strata",
+      "description": "Eight stored voltages read by three independent sequencer channels",
+      "tags": ["Sequencer", "Clock modulator", "Random"]
+    }
+  ]
+}

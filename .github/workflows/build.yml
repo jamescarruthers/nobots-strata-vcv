@@ -1,0 +1,140 @@
+# Builds the plugin for every platform VCV Rack 2 supports.
+#
+# Every push to main and every pull request builds all four targets and keeps the
+# .vcvplugin files as workflow artifacts. Pushing a tag such as v2.0.1 also
+# publishes a GitHub release with those files attached. The tag must match the
+# "version" in plugin.json.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  RACK_SDK_VERSION: 2.6.4
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: lin-x64
+    runs-on: ubuntu-latest
+    # Build against an older glibc so the plugin loads on older distributions.
+    container: ubuntu:22.04
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl unzip zstd jq git
+      - uses: actions/checkout@v5
+      - name: Get Rack SDK
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-lin-x64.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: make -j"$(nproc)" dist RACK_DIR="$RUNNER_TEMP/Rack-SDK"
+      - name: Test
+        run: |
+          # The test links libRack, which needs these at link and load time.
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libgl1 libx11-6 libasound2 libjack-jackd2-0 libpulse0
+          make -C test run RACK_DIR="$RUNNER_TEMP/Rack-SDK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lin-x64
+          path: dist/*.vcvplugin
+          if-no-files-found: error
+
+  windows:
+    name: win-x64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # MINGW64 (msvcrt) matches the C runtime of Rack's own Windows build,
+      # which is why this does not move to UCRT64.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          suppress-deprecation-warnings: msystem-mingw64
+          update: true
+          install: >-
+            make tar unzip zstd curl jq
+            mingw-w64-x86_64-gcc
+      - uses: actions/checkout@v5
+      - name: Get Rack SDK
+        run: |
+          curl -sSfL -o sdk.zip "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-win-x64.zip"
+          unzip -q sdk.zip -d "$HOME"
+          rm sdk.zip
+      - name: Build
+        run: make -j"$(nproc)" dist RACK_DIR="$HOME/Rack-SDK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-x64
+          path: dist/*.vcvplugin
+          if-no-files-found: error
+
+  mac:
+    name: mac-${{ matrix.arch }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            cross: ""
+          - arch: x64
+            cross: x86_64-apple-darwin
+    steps:
+      - name: Install tools
+        run: brew install zstd jq
+      - uses: actions/checkout@v5
+      - name: Get Rack SDK
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/sdk.zip" "https://vcvrack.com/downloads/Rack-SDK-$RACK_SDK_VERSION-mac-${{ matrix.arch }}.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$RUNNER_TEMP"
+      - name: Build
+        run: |
+          if [ -n "${{ matrix.cross }}" ]; then export CROSS_COMPILE="${{ matrix.cross }}"; fi
+          make -j"$(sysctl -n hw.ncpu)" dist RACK_DIR="$RUNNER_TEMP/Rack-SDK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: dist/*.vcvplugin
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check tag matches plugin.json version
+        run: |
+          version="$(jq -r .version plugin.json)"
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match plugin.json version $version"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - run: ls -la artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.vcvplugin
+          generate_release_notes: true
+          fail_on_unmatched_files: true
